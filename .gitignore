@@ -1,0 +1,15 @@
+*
+!/.gitignore
+!/README.md
+!/UPSTREAM-LICENSE
+!/renderer.patch
+!/setup.sh
+!/Launchpad/
+!/Launchpad/App.swift
+!/Launchpad/ResolutionTest.swift
+!/Launchpad/artwork.py
+!/Launchpad/install.py
+!/Launchpad/ori_fps.py
+!/Launchpad/quality.py
+!/Launchpad/test.py
+!/Launchpad/build.sh

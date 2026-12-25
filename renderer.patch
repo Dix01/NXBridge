@@ -1,0 +1,84 @@
+diff --git a/dm/gfx/nvn/nvn_mtl.m b/dm/gfx/nvn/nvn_mtl.m
+index 94d020d..9a797fd 100644
+--- a/dm/gfx/nvn/nvn_mtl.m
++++ b/dm/gfx/nvn/nvn_mtl.m
+@@ -36858,7 +36858,12 @@ static cctx_t cctx_take(void) {
+ }
+ // When the game itself asks for 30 fps (pacing by the game's present interval, interval 2, hle_nvn.c) the display link runs at 30 Hz too: games whose logic counts frames, such as Engage, are not pulled up to 60 fps by the display link on iOS
+ __attribute__((weak)) int nvn_game_fps(void) { return 60; }   // hle_nvn.c provides the strong definition
+-int mtl_fps_target(void) { int g = nvn_game_fps(); return g == 30 || g == 40 || g == 120 ? g : 60; }   // 40: frame step in ticks of 1/120 s (hle_nvn.c fps_step_cap)
++__attribute__((weak)) int dm_vk_fps_target(void) { return 0; }
++int mtl_fps_target(void) {
++    int vk = dm_vk_fps_target();
++    int g = vk ? vk : nvn_game_fps();
++    return g == 30 || g == 40 || g == 120 ? g : 60;
++}   // 40: frame step in ticks of 1/120 s (hle_nvn.c fps_step_cap)
+ // Hand a submission to the GPU in segments (DM_NVN_CUT=draw count, 0 = off; default 64): when the game holds back the next frame's submit until this frame's GPU work is done (The Legend of Zelda: Breath of the Wild: the main thread's nvnSyncWait on the fence of the frame just submitted),
+ // the GPU sits idle for the milliseconds the host spends translating inside the submit (in the shrine each frame is GPU 13 ms + translation 7 ms back to back). Each time this many draws have accumulated, the command buffer encoded so far is committed between two passes: the GPU runs the earlier passes while the CPU translates the later ones.
+ // Cut only when no encoder is open and no pass is deferred / merged / hoisted; commit this batch's uploads first (later draws use them). The fence signal and completion work stay on the last segment only: the queue executes in commit order and every encoder starts with a queue barrier
+diff --git a/dm/gfx/vk/hle_vk.m b/dm/gfx/vk/hle_vk.m
+index a966f14..4720228 100644
+--- a/dm/gfx/vk/hle_vk.m
++++ b/dm/gfx/vk/hle_vk.m
+@@ -37,6 +37,10 @@
+ #define VLOG(...) LOG("[vk] " __VA_ARGS__)
+ #define RED1(...) do { static int once_; if (!once_) { once_ = 1; LOG("[vk] [RED] " __VA_ARGS__); } } while (0)
+ static int g_log;
++// An explicit Vulkan FIFO cap also sets the shared display link's rate.
++// Zero leaves the shared renderer's normal frame-rate selection in charge.
++static _Atomic int g_vk_fps_target;
++int dm_vk_fps_target(void) { return atomic_load(&g_vk_fps_target); }
+ #define OLOG(...) do { if (g_log) VLOG(__VA_ARGS__); } while (0)
+ 
+ // VK: one Vulkan function, checked against its PFN_ type and registered in the host's import table under its own name
+@@ -4645,6 +4649,10 @@ static void wait_done(uint64_t v) {
+ // ---------- Swapchain and present ----------
+ VKB(vkCreateSwapchainKHR, VkResult, VkDevice d, const VkSwapchainCreateInfoKHR *ci, const VkAllocationCallbacks *a, VkSwapchainKHR *out) {
+     (void)d; (void)a; dev_init();
++    const char *fps_env = getenv("DM_FPS_TARGET");
++    int fps = fps_env ? atoi(fps_env) : 0;
++    atomic_store(&g_vk_fps_target, fps == 30 || fps == 60 ? fps : 0);
++    if (atomic_load(&g_vk_fps_target)) VLOG("FIFO frame-rate cap %d fps (DM_FPS_TARGET)", fps);
+     const fmt_t *f = fmt_of(ci->imageFormat);
+     if (!f || f->pf == MTLPixelFormatInvalid) { LOG("[vk] [RED] swap chain format %d not mapped", ci->imageFormat); return VK_ERROR_FORMAT_NOT_SUPPORTED; }
+     VkSwapchainKHR sc = zalloc(sizeof *sc); sc->n = umin(umax(ci->minImageCount, 2), 4);
+diff --git a/dm/ios/Sources/LauncherSettings.swift b/dm/ios/Sources/LauncherSettings.swift
+index b005614..cd52932 100644
+--- a/dm/ios/Sources/LauncherSettings.swift
++++ b/dm/ios/Sources/LauncherSettings.swift
+@@ -125,7 +125,23 @@ final class LauncherModel: ObservableObject {
+     // A row with "needs" is a sub-setting of the row it names: drawn only while that setting has that value, so a
+     // setting that cannot do anything is not offered (an upscaler's detail with the upscaler off, rumble strength
+     // with rumble off). A row naming a setting this game does not have stays drawn, as it has nothing to hide behind
++    private func bridgeValue(_ s: Setting) -> String? {
++        guard values["DM_BRIDGE_FULL"] == "1", !fixed.contains(s.env) else { return nil }
++        switch s.env {
++        case "DM_OPMODE": return "1"
++        case "DM_PRESENT_UPSCALE": return "metalfx"
++        case "DM_DYNAMIC_RESOLUTION": return "0"
++        case "DM_DISPLAY_RES": return s.accepts("1440") ? "1440" : "1080"
++        case "DM_RENDER_SCALE":
++            let h = Double(s.base?.docked.last ?? 1440)
++            let step = s.step ?? 0.05
++            let target = (1440 / max(1,h) / step).rounded(.up) * step
++            return String(min(s.max ?? 1, max(1,target)))
++        default: return nil
++        }
++    }
+     func visible(_ s: Setting) -> Bool {
++        if bridgeValue(s) != nil { return false }
+         guard let n = s.needs, let eq = n.firstIndex(of: "=") else { return true }
+         let key = String(n[n.startIndex..<eq]), want = String(n[n.index(after: eq)...])
+         guard let v = values[key] else { return true }
+@@ -209,6 +225,11 @@ final class LauncherModel: ObservableObject {
+             let v = values[s.env] ?? s.def
+             if fixed.contains(s.env) { fputs("launcher: \(s.env) kept at \(v) (\(fromLaunch.contains(s.env) ? "launch environment" : "env file"))\n", stderr); continue }
+             if persist { store(s, v) }
++            if let value = bridgeValue(s), s.accepts(value) {
++                setenv(s.env, value, 1)
++                fputs("Full resolution: \(s.env)=\(value)\n", stderr)
++                continue
++            }
+             setenv(s.env, v, 1)
+             let tag = s.isDefault(v) ? "" : (persist ? " (changed)" : " (saved choice)")
+             fputs("launcher: \(s.env)=\(v)\(tag)\n", stderr)
