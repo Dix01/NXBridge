@@ -57,6 +57,12 @@ def prepare(src,tmp):
     dump.scan(tmp)
     print(tid,'•',dest.relative_to(tmp))
     return tmp,tid
+def check_title(manifest, expected):
+    import json
+    actual = json.loads(manifest.read_text()).get('game')
+    if not isinstance(actual, str) or actual.upper() != expected.upper():
+        raise ValueError(f'Wrong game: selected {expected}, found {actual}. Installation blocked.')
+
 def main():
     stage('Checking game files')
     src=P(sys.argv[1]).resolve()
@@ -83,6 +89,7 @@ def main():
             configure(work)
         import quality
         quality.configure(work)
+        check_title(work/'xcode/Gen/dm/launcher.json', tid)
         project=work/'xcode/DmIOS.xcodeproj'
         schemes=list(project.glob('xcshareddata/xcschemes/*.xcscheme'))
         scheme=next((s.stem for s in schemes if tid in s.stem.upper()),None)
@@ -93,6 +100,7 @@ def main():
         app=derived/'Build/Products/Release-iphoneos/DmIOS.app'
         run('codesign','--verify','--strict',app)
         if plistlib.loads((app/'Info.plist').read_bytes())['CFBundleIdentifier']!=bundle: raise ValueError('Bundle ID mismatch')
+        check_title(app/'dm/launcher.json', tid)
         env=work/'xcode/Gen/resources.env'
         if not env.exists(): raise ValueError('Missing game resources manifest.')
         if '--build-only' in sys.argv: stage('Signed app ready'); return
@@ -107,7 +115,7 @@ def main():
                         if check.returncode==0 and 'DmIOS.app/DmIOS' not in check.stdout: break
                         stage('Unlock iPhone and close running NX games')
                         time.sleep(8)
-                stage(label)
+                stage(f'{label} • {tid}')
                 try: run(*args);break
                 except sp.CalledProcessError:
                     if attempt==2: raise
