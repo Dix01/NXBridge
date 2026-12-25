@@ -1,9 +1,16 @@
-# NX Bridge
+# NX Bridge — Build and install Nintendo Switch games on iPhone from your Mac
 
-**Build an extracted Switch game on your Mac and install it on your iPhone.** NX Bridge is a SwiftUI desktop front end for [NxNative](https://github.com/seedds/nxnative). Select one or more game folders, choose your defaults, and follow the build through shader compilation, Xcode signing and USB or Wi-Fi installation.
+**Turn a supported Nintendo Switch game dump into a standalone iPhone app.** NX Bridge is a macOS app that automates [NxNative](https://github.com/seedds/nxnative) builds. Once installed, the game runs locally on your iPhone. You can disconnect your Mac and play from the Home Screen.
 
-**Experimental · Source distribution · Apple silicon**  
-[Setup](#setup) · [Prepare a game](#prepare-a-game) · [Settings](#settings) · [Troubleshooting](#troubleshooting) · [Upstream compatibility](https://github.com/seedds/nxnative/blob/dc7bcb6d6acd4a015e1b044ed262fe6dfe7f75db/dm/games/README.md)
+[**Set up NX Bridge →**](#setup) · [Check game compatibility](https://github.com/seedds/nxnative/blob/dc7bcb6d6acd4a015e1b044ed262fe6dfe7f75db/dm/games/README.md) · [See screenshots](#screenshots)
+
+| 1 · Drop a game folder | 2 · Build on Mac | 3 · Play on iPhone |
+| --- | --- | --- |
+| Add your extracted ExeFS and RomFS files. Choose a graphics preset. | NX Bridge compiles shaders, builds the iOS app and signs it with Xcode. | Install over USB or Wi-Fi, then tap the game’s own Home Screen icon. |
+
+**Before you start** — This experimental source release requires an Apple silicon Mac, Xcode, a compatible signing team and an A17 Pro or newer iPhone. Compatibility varies by game and update. Bring your own extracted game files. No games or keys are included.
+
+[Game folder examples](#prepare-a-game) · [First installation](#first-installation) · [Graphics settings](#settings) · [Troubleshooting](#troubleshooting)
 
 ## Screenshots
 
