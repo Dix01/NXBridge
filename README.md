@@ -5,6 +5,22 @@
 **Experimental · Source distribution · Apple silicon**  
 [Setup](#setup) · [Prepare a game](#prepare-a-game) · [Settings](#settings) · [Troubleshooting](#troubleshooting) · [Upstream compatibility](https://github.com/seedds/nxnative/blob/dc7bcb6d6acd4a015e1b044ed262fe6dfe7f75db/dm/games/README.md)
 
+## Screenshots
+
+### NX Bridge on macOS
+
+Drop game folders into the queue, choose installation defaults and manage prepared builds.
+
+<img src="docs/screenshots/mac.png" width="750" alt="NX Bridge on macOS showing the drop area, preset buttons, full resolution switch and build workers">
+
+### Game launcher on iPhone
+
+Choose a frame rate and adjust Full resolution before playing. Available options depend on the game.
+
+![iOS launcher preview with Full resolution enabled and 60 fps selected](docs/screenshots/ios.png)
+
+*Simulator preview using Ori’s launcher settings and the NxNative SwiftUI views. The preview omits the account row and game runtime. The simulator reports zero available game memory.*
+
 ## What runs where
 
 - **Mac** — NX Bridge queues jobs and prepares an Xcode project per title. NxNative processes the game's ARM64 executable, translates graphics workloads for Metal and supplies the runtime. Xcode builds and signs each iPhone app using your team.
