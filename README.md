@@ -95,6 +95,10 @@ Include all modules from your dump. Their names and number vary. A combined fold
 
 For a versioned dump, use upstream's [folder layout](https://github.com/seedds/nxnative/blob/dc7bcb6d6acd4a015e1b044ed262fe6dfe7f75db/scripts/pack_dump.py), for example `updates/196608/exefs/` and `updates/196608/romfs/`. Supply the complete updated filesystem. A raw update patch alone is insufficient. For simple layouts, NX Bridge matches the executable build ID against the title profile and otherwise treats the dump as a base version.
 
+### Automatic game thumbnails
+
+NX Bridge checks for local artwork during each full build. If none is available, it reuses a cached image or matches the title ID against [TitleDB](https://github.com/blawar/titledb) and downloads the matching Nintendo eShop image. The thumbnail appears in Prepared games and serves as a fallback Home Screen icon. The first online lookup fetches the US catalog (about 90 MB before compression). Later lookups use a compact local index, refreshed on a miss after seven days. Regional titles may be missing. If lookup fails, the build continues.
+
 ## First installation
 
 1. Choose a preset or adjust individual controls. Leave **Build only** off.
@@ -136,7 +140,7 @@ For a versioned dump, use upstream's [folder layout](https://github.com/seedds/n
 
 The checkout holds `local.json` (device and team), `Builds/<title ID>/` (generated assets and signed products), `Launchpad/latest.log` and previous run logs. The queue and status history are session-only. Build folders can grow large. Removing them loses reusable build artifacts. The desktop app stores preferences in macOS user defaults.
 
-Setup uses GitHub and Python package servers. Xcode may contact Apple for provisioning. Artwork comes from the dump or local files unless you supply an optional local `Launchpad/icons.json` mapping title IDs to Nintendo CDN image URLs. No artwork index ships here. Review logs before sharing them. They may reveal personal paths, device identifiers and signing information.
+Setup uses GitHub and Python package servers. Xcode may contact Apple for provisioning. Artwork matching runs locally. GitHub serves the catalog and Nintendo receives the request for the selected image. Game files are never sent for artwork lookup. Cached images and the index live in `Launchpad/Icons/`. To disable online artwork requests, launch the app executable from Terminal with `NX_ARTWORK_OFFLINE=1 "./NX Bridge.app/Contents/MacOS/Bridge"`. Review logs before sharing them. They may reveal personal paths, device identifiers and signing information.
 
 ## Development and testing
 
